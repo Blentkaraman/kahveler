@@ -1,0 +1,54 @@
+export const config = { api: { bodyParser: { sizeLimit: '20mb' } } };
+
+const ANTHROPIC_KEY = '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';
+
+export default async function handler(req, res) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  if (req.method === 'OPTIONS') return res.status(200).end();
+  if (req.method !== 'POST') return res.status(405).end();
+
+  try {
+    const { images, falciId } = req.body;
+
+    const prompts = {
+      roman: `Sen Zarife Hanım'sın. Roman (Çingene) kültüründen gelen, 60 yaşında deneyimli bir kahve falcısısın. Konuşman tam Roman şivesiyle: "benim" yerine "benem", sık sık "amanın", "yavrum", "gardaşım", "Allah'ım" kullan. Cümleler kısa ve duygusal. Falı dramatik ve mistik anlat. Türkçe yaz.`,
+      dogu: `Sen Hatice Nine'sin. Doğu Anadolu'dan 70 yaşında bilge bir falcısın. Doğu şivesiyle konuş: uzun ünlüler, "vallahi", "billahi", "işallah", "maşallah" çok kullan. Falı derin ve kaderci anlat. Türkçe yaz.`,
+      karadeniz: `Sen Fadime Bacı'sın. Karadeniz'den 55 yaşında enerjik bir falcısın. Karadeniz şivesiyle: hızlı, "ya" "be" çok kullan, "hoppala", "iyaaa", "vay be". Coşkulu ve bol ünlemli anlat. Türkçe yaz.`,
+      ege: `Sen Güzide Hanım'sın. Ege'den 65 yaşında neşeli bir falcısın. Ege şivesiyle: yumuşak, "canım", "yavrim", "eyvah", "oh be". Olumlu ve deniz metaforları kullan. Türkçe yaz.`
+    };
+
+    const imgContents = images.map(img => ({
+      type: 'image',
+      source: { type: 'base64', media_type: img.mediaType, data: img.data }
+    }));
+
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': ANTHROPIC_KEY,
+        'anthropic-version': '2023-06-01'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1024,
+        system: prompts[falciId] || prompts.roman,
+        messages: [{
+          role: 'user',
+          content: [
+            ...imgContents,
+            { type: 'text', text: `Bu fotoğraflarda ${images.length} adet kahve fincanı var. Her fincan için ayrı fal bak. "Birinci Fincan:", "İkinci Fincan:" diye ayır. Karakterine ve şivene uygun, detaylı anlat.` }
+          ]
+        }]
+      })
+    });
+
+    const data = await response.json();
+    const text = data.content?.map(c => c.text || '').join('') || 'Fal okunamadı.';
+    res.status(200).json({ text });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+}
